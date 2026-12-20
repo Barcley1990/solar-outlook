@@ -1,0 +1,66 @@
+- triggers:
+    - trigger: event
+      event_type: tablet_pv_forecast
+      id: report
+    - trigger: time_pattern
+      minutes: "*"
+      id: watchdog
+  conditions:
+    - condition: template
+      value_template: >-
+        {% set last = state_attr('sensor.pv_prognose_status', 'received') %}
+        {% set fallback = as_timestamp(states.sensor.pv_prognose_status.last_changed, as_timestamp(now()))
+           if states.sensor.pv_prognose_status is defined else as_timestamp(now()) %}
+        {{ trigger.id == 'report' or
+           (as_timestamp(now()) - (last | float(fallback)) > 180
+            and not is_state('sensor.pv_prognose_status', 'Keine Rückmeldung der Prognose-App seit über drei Minuten.')) }}
+  actions:
+    - variables:
+        f: >-
+          {{ trigger.event.data if trigger.id == 'report' else
+             dict(error='Keine Rückmeldung der Prognose-App seit über drei Minuten.') }}
+        status: "{{ f.get('error') or f.get('warning') or 'OK' }}"
+    - if: "{{ states('sensor.pv_prognose_status') != status }}"
+      then:
+        - if: "{{ status == 'OK' }}"
+          then:
+            - action: persistent_notification.dismiss
+              continue_on_error: true
+              data:
+                notification_id: tablet_pv_forecast
+          else:
+            - action: persistent_notification.create
+              continue_on_error: true
+              data:
+                notification_id: tablet_pv_forecast
+                title: "{{ 'PV-Prognose nicht verfügbar' if f.get('error') else 'PV-Prognose eingeschränkt' }}"
+                message: "{{ status }}"
+  sensor:
+    - name: PV Prognose Status
+      unique_id: tablet_pv_forecast_status
+      default_entity_id: sensor.pv_prognose_status
+      state: "{{ status }}"
+      attributes:
+        received: "{{ as_timestamp(now()) }}"
+        severity: "{{ 'error' if f.get('error') else 'warning' if f.get('warning') else 'ok' }}"
+    - name: PV Prognose Restproduktion
+      unique_id: tablet_pv_forecast_remaining
+      default_entity_id: sensor.pv_prognose_restproduktion
+      device_class: energy
+      unit_of_measurement: kWh
+      availability: "{{ not f.get('error') }}"
+      state: "{{ f.pv | round(3) if f.get('pv') is number else none }}"
+      attributes:
+        forecast: "{{ f }}"
+    - name: PV Prognose Speicher bei Sonnenuntergang
+      unique_id: tablet_pv_forecast_soc
+      default_entity_id: sensor.pv_prognose_speicher_sonnenuntergang
+      unit_of_measurement: "%"
+      availability: "{{ not f.get('error') and f.now < f.sunset }}"
+      state: "{{ f.endSoc | round(1) if f.get('endSoc') is number else none }}"
+    - name: PV Prognose Vollzeitpunkt
+      unique_id: tablet_pv_forecast_full
+      default_entity_id: sensor.pv_prognose_vollzeitpunkt
+      device_class: timestamp
+      availability: "{{ not f.get('error') }}"
+      state: "{{ as_datetime(f.full / 1000) if f.get('full') is number and f.soc < 100 else none }}"
