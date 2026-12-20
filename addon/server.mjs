@@ -3,7 +3,12 @@ import {hour} from './forecast.mjs';
 import {readFileSync} from 'node:fs';
 import {configure} from './configuration.mjs';
 
-const config=configure(JSON.parse(readFileSync('/data/options.json','utf8')));
+// Supervisor restricts options to root. Drop privileges before parsing or networking.
+const rawOptions=readFileSync('/data/options.json','utf8');
+process.setgroups([]);
+process.setgid('node');
+process.setuid('node');
+const config=configure(JSON.parse(rawOptions));
 const {weatherUrl,ids,statisticIds}=config;
 const token = process.env.SUPERVISOR_TOKEN;
 const headers = {Authorization:'Bearer '+token,'Content-Type':'application/json'};

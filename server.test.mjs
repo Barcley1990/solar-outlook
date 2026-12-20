@@ -26,9 +26,20 @@ test('Weather and recorder outages are reported and retried. Healthy data clears
     if(!recorderOK) throw Error('timeout');
     return Object.fromEntries(config.statisticIds.map(id=>[id,[{start:start-3600000,end:start,change:1,state:0}]]));
   };
+  const startup=[];
+  const process={
+    env:{},
+    setgroups:groups=>startup.push(['groups',...groups]),
+    setgid:group=>startup.push(['gid',group]),
+    setuid:user=>startup.push(['uid',user])
+  };
   const run=runInNewContext(src+'\njson=get; statistics=readStats; run;',{
-    ...model,...health,configure,readFileSync:()=>JSON.stringify(options),process:{env:{}},get,readStats,setTimeout:()=>{}
+    ...model,...health,configure,readFileSync:path=>{
+      startup.push(['read',path]);
+      return JSON.stringify(options);
+    },process,get,readStats,setTimeout:()=>{}
   });
+  assert.deepEqual(startup,[['read','/data/options.json'],['groups'],['gid','node'],['uid','node']]);
   await run();
   assert.equal(events.at(-1).error,health.weatherError);
   weatherOK=true;await run();
