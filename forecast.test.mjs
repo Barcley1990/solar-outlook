@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {predict, usageId, wallId, pvId, hour} from './addon/forecast.mjs';
+import {predict,hour} from './addon/forecast.mjs';
+import {configure} from './addon/configuration.mjs';
+import options from './options.example.json' with {type:'json'};
+const config=configure(options);
+const {house_energy:usageId,wall_energy:wallId,pv_energy:pvId}=config;
 const midnight=Date.parse('2026-12-20T00:00:00+01:00');
 const now=midnight+12*hour, end=now+hour;
 const weather={daily:{time:[midnight/1000],sunset:[end/1000]},
@@ -19,7 +23,7 @@ function simulate(historical,live,wallPower=live,soc=40){
     'sensor.example_wall_power':{state:String(wallPower)},
     [pvId]:{state:'12000'}
   };
-  return predict(now,weather,stats,states);
+  return predict(now,weather,stats,states,config);
 }
 test('Charging does not alter household demand or battery projection',()=>{
   const base=simulate(0,0);
@@ -55,7 +59,7 @@ function example(){
     'sensor.example_battery_capacity':{state:'10000'},
     'switch.example_reserve_enabled':{state:'off'}
   };
-  return [now,{...weather,daily:{...weather.daily,time:[midnight/1000,(midnight+24*hour)/1000]}},now,stats,states];
+  return [now,{...weather,daily:{...weather.daily,time:[midnight/1000,(midnight+24*hour)/1000]}},now,stats,states,config];
 }
 test('Invalid weather and history fail closed',()=>{
   const args=example();
@@ -87,4 +91,38 @@ test('Unchanged settings are valid but lost telemetry or battery data stops pred
   args[4][battery].state='30';
   for(const id of [solar,house]) args[4][id].last_reported=new Date(now-310000).toISOString();
   assert.match(report(...args).error,/Haus/);
+});
+
+test('Custom meters, units and optional wallbox and reserve',()=>{
+  const args=example();
+  const c=configure({...options,house_energy:'sensor.meter',house_power:'sensor.current',
+    wall_energy:'',wall_power:'',reserve_enabled:'',reserve_soc:'',live_minutes:0});
+  const stats={...args[3],[c.house_energy]:args[3][usageId]};
+  delete stats[wallId];
+  const states={...args[4],[c.house_power]:args[4][house],[pvId]:{state:'12',attributes:{unit_of_measurement:'kWh'}}};
+  delete states[charger];
+  const result=report(now,args[1],now,stats,states,c);
+  assert.equal(result.warning,'');
+  assert.equal(result.load,2);
+  assert.equal(result.actual,2);
+  assert(!JSON.stringify(result).includes(c.house_energy));
+  assert.equal(result.model.wall,false);
+  assert(!c.statisticIds.includes(wallId));
+});
+test('Weather request includes only site and forecast parameters',()=>{
+  const c=configure({...options,longitude:-1,azimuth:90,peak_kwp:5});
+  const url=new URL(c.weatherUrl);
+  assert.equal(url.searchParams.get('azimuth'),'-90');
+  assert.equal(url.searchParams.get('longitude'),'-1');
+  assert.equal(url.searchParams.get('timezone'),'UTC');
+  assert(!url.href.includes('sensor.'));
+  const args=example();
+  delete args[4][solar]; // Isolate modeled production from the live measurement.
+  assert.equal(report(...args.slice(0,5),c).pv,report(...args).pv/2);
+});
+test('Invalid and incomplete settings fail before any requests',()=>{
+  for(const settings of [{latitude:91},{timezone:'Invalid/Zone'},{peak_kwp:0},{wall_power:''},
+    {house_energy:'../../invalid'},{reserve_enabled:''},{history_days:0},{charge_efficiency:120}]){
+    assert.throws(()=>configure({...options,...settings}));
+  }
 });

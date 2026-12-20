@@ -2,3 +2,10 @@
 node_modules/
 .env
 .env.local
+.env.*
+options*.json
+!options.example.json
+*.local.*
+secrets.yaml
+*.log
+private/

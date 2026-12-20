@@ -1,4 +1,3 @@
-const clock = new Intl.DateTimeFormat('de-DE',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'});
 const num = new Intl.NumberFormat('de-DE',{minimumFractionDigits:1, maximumFractionDigits:1});
 const energy = x => Number.isFinite(x) ? num.format(x)+' kWh' : '—';
 const pct = n => Math.round(n)+' %';
@@ -24,6 +23,10 @@ a{color:inherit}details{margin-top:10px}summary{cursor:pointer}
 `;
 function template(p,now,updated) {
   const {soc,actual,pv,load,sunset,full,rows,endSoc}=p;
+  const m=p.model || {};
+  const clock=new Intl.DateTimeFormat('de-DE',{timeZone:m.timezone,hour:'2-digit',minute:'2-digit'});
+  const consumption=m.wall?'Hausverbrauch ohne Wallbox':'Hausverbrauch';
+  const geometry=p.model ? [Number(m.peak_kwp).toLocaleString('de-DE')+' kWp', Number(m.azimuth)+'° Azimut',Number(m.tilt)+'° Neigung'].join(' · ') : '';
   const night=now>=sunset;
   const mins=Math.ceil((full-now)/60000);
   const title=soc===100?'Speicher voll':night?'Sonne untergegangen':full ? 'Voll gegen '+clock.format(full)+' Uhr':'Heute voraussichtlich nicht voll';
@@ -37,12 +40,12 @@ function template(p,now,updated) {
   <div class="line"><strong>${pct(soc)} jetzt</strong>${night?'':`<span class="accent">≈ ${pct(endSoc)} um ${clock.format(sunset)}</span>`}</div></div></ha-card>
   <ha-card><h3 class="sun">PV-Ertrag heute</h3>${metric('Bereits erzeugt',actual)}${metric('Noch erwartet',pv)}${metric('Gesamt',Number.isFinite(actual)?actual+pv:NaN)}</ha-card>
   ${night?'':`<ha-card class="wide"><h3>Bis Sonnenuntergang</h3>
-  <div class="line sub"><span>Hausverbrauch ohne Wallbox</span><strong>${energy(load)}</strong></div>
+  <div class="line sub"><span>${consumption}</span><strong>${energy(load)}</strong></div>
   <div class="table head"><span>Zeitraum</span><span>PV</span><span>Bedarf</span><span>Speicher</span></div>
   ${rows.map(r=>`<div class="table"><span>${clock.format(r.from)}–${clock.format(r.to)}</span><span class="sun">${energy(r.produced)}</span><span>${energy(r.used)}</span><strong class="accent">${pct(r.level)}</strong></div>`).join('')}
   </ha-card>`}</div>
-  <div class="foot sub"><span>10 kWp · 180° · 30° Neigung</span><span>Wetter von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · ${clock.format(updated)} Uhr</span></div>
-  <details class="sub"><summary>Wie wird geschätzt?</summary>Einstrahlung auf die Dachfläche, Temperatur und 14 % Systemverluste. Hausverbrauch ohne Wallbox nach Uhrzeit aus bis zu 28 Tagen, getrennt nach Werktag und Wochenende. Die aktuelle Leistung ohne Wallbox fließt für 30 Minuten ein. Je 95 % Lade- und Entladewirkungsgrad. Die Prognose berücksichtigt die eingestellte Notstromreserve. Ungeplante Lasten, Verschattung und Ladebegrenzungen können das Ergebnis verändern.</details>`;
+  <div class="foot sub"><span>${geometry}</span><span>Wetter von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · ${clock.format(updated)} Uhr</span></div>
+  ${p.model ? `<details class="sub"><summary>Wie wird geschätzt?</summary>Einstrahlung auf die Dachfläche, Temperatur und ${Number(m.system_loss)} % Systemverluste. ${consumption} nach Uhrzeit aus bis zu ${Number(m.history_days)} Tagen, getrennt nach Werktag und Wochenende. Live-Leistung für ${Number(m.live_minutes)} Minuten. Wirkungsgrad beim Laden ${Number(m.charge_efficiency)} %, beim Entladen ${Number(m.discharge_efficiency)} %. ${m.reserve?'Die eingestellte Notstromreserve wird berücksichtigt.':''} Ungeplante Lasten, Verschattung und Ladebegrenzungen können das Ergebnis verändern.</details>` : ''}`;
 }
 class TabletPvForecast extends HTMLElement {
   constructor(){super();this.attachShadow({mode:'open'});}

@@ -1,5 +1,10 @@
-import {report, ids, weatherError, historyError, dataError} from "./health.mjs";
-import {weatherUrl, usageId, wallId, pvId, hour} from './forecast.mjs';
+import {report, weatherError, historyError, dataError} from "./health.mjs";
+import {hour} from './forecast.mjs';
+import {readFileSync} from 'node:fs';
+import {configure} from './configuration.mjs';
+
+const config=configure(JSON.parse(readFileSync('/data/options.json','utf8')));
+const {weatherUrl,ids,statisticIds}=config;
 const token = process.env.SUPERVISOR_TOKEN;
 const headers = {Authorization:'Bearer '+token,'Content-Type':'application/json'};
 const api = 'http://supervisor/core/api/';
@@ -18,8 +23,8 @@ function statistics(midnight) {
       const msg=JSON.parse(data);
       if(msg.type==='auth_required') ws.send(JSON.stringify({type:'auth',access_token:token}));
       if(msg.type==='auth_ok') ws.send(JSON.stringify({id:1,type:'recorder/statistics_during_period',
-        statistic_ids:[usageId,wallId,pvId],period:'hour',units:{energy:'kWh'},types:['state','change'],
-        start_time:new Date(midnight-28*24*hour).toISOString(),end_time:new Date(midnight).toISOString()}));
+        statistic_ids:statisticIds,period:'hour',units:{energy:'kWh'},types:['state','change'],
+        start_time:new Date(midnight-config.history_days*24*hour).toISOString(),end_time:new Date(midnight).toISOString()}));
       if(msg.type==='result'){
         if(msg.success) resolve(msg.result);
         else reject(Error(msg.error.message));
@@ -48,7 +53,7 @@ async function calculate(now){
     return [id,state];
   })));
   if(!Object.values(states).some(Boolean)) return {now,error:dataError};
-  const event=report(now,weather,updated,stats,states);
+  const event=report(now,weather,updated,stats,states,config);
   if(event.error===weatherError) weather=null;
   if(event.error===historyError) stats=null;
   return event;

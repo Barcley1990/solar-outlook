@@ -26,3 +26,15 @@ test('A warning keeps the estimate, an error or stale event hides it',()=>{
   assert.equal(display(data).alert,null);
   assert.match(card.shadowRoot.innerHTML,/PV-Ertrag heute/);
 });
+test('Roof details and profile settings come from the forecast',()=>{
+  const card=new Card();
+  const now=Date.now();
+  const model={timezone:'UTC',peak_kwp:7.5,tilt:35,azimuth:90,system_loss:12,
+    history_days:21,live_minutes:10,charge_efficiency:92,discharge_efficiency:93,wall:false,reserve:false};
+  const forecast={now,updated:now,rows:[],soc:50,endSoc:55,actual:1,pv:2,load:1,sunset:now+3600000,full:null,model};
+  card.hass={states:{'sensor.pv_prognose_restproduktion':{attributes:{forecast}}}};
+  const html=card.shadowRoot.innerHTML;
+  assert.match(html,/7,5 kWp · 90° Azimut · 35° Neigung/);
+  assert.match(html,/21 Tagen/);
+  assert.doesNotMatch(html,/Wallbox|Notstromreserve/);
+});

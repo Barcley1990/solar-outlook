@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import * as model from './addon/forecast.mjs';
+import options from './options.example.json' with {type:'json'};
+import {configure} from './addon/configuration.mjs';
+const config=configure(options);
 import * as health from './addon/health.mjs';
 
 test('Weather and recorder outages are reported and retried. Healthy data clears the fault.', async()=>{
@@ -13,7 +16,7 @@ test('Weather and recorder outages are reported and retried. Healthy data clears
   const now=Date.now(), start=now-3600000;
   const get=async(url,options)=>{
     if(url.endsWith('tablet_pv_forecast')) events.push(JSON.parse(options.body));
-    else if(url===model.weatherUrl){
+    else if(url===config.weatherUrl){
       if(!weatherOK) throw Error('timeout');
       return {daily:{time:[start/1000,(start+86400000)/1000],sunset:[(now-1000)/1000]},hourly:{time:[],temperature_2m:[],global_tilted_irradiance:[]}};
     }else if(!liveOK) throw Error('offline');
@@ -21,10 +24,10 @@ test('Weather and recorder outages are reported and retried. Healthy data clears
   };
   const readStats=async()=>{
     if(!recorderOK) throw Error('timeout');
-    return Object.fromEntries([model.usageId,model.wallId,model.pvId].map(id=>[id,[{start:start-3600000,end:start,change:1,state:0}]]));
+    return Object.fromEntries(config.statisticIds.map(id=>[id,[{start:start-3600000,end:start,change:1,state:0}]]));
   };
   const run=runInNewContext(src+'\njson=get; statistics=readStats; run;',{
-    ...model,...health,process:{env:{}},get,readStats,setTimeout:()=>{}
+    ...model,...health,configure,readFileSync:()=>JSON.stringify(options),process:{env:{}},get,readStats,setTimeout:()=>{}
   });
   await run();
   assert.equal(events.at(-1).error,health.weatherError);
