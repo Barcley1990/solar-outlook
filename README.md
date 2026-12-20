@@ -1,3 +1,5 @@
+<img src="addon/icon.png" alt="Solar Outlook" width="96" height="96">
+
 # Solar Outlook
 
 **Will my home battery reach 100% before sunset?** Solar Outlook estimates when it will finish charging, how much solar energy remains today, and how much electricity the house will use by sunset.

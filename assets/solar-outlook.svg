@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024">
+  <title>Solar Outlook</title>
+  <defs>
+    <linearGradient id="mint" x1=".1" y1="0" x2=".8" y2="1">
+      <stop stop-color="#126E6A"/><stop offset="1" stop-color="#033C46"/>
+    </linearGradient>
+    <linearGradient id="light" x1=".15" y1="0" x2=".55" y2="1">
+      <stop stop-color="#FFF8AC"/><stop offset="1" stop-color="#FFC950"/>
+    </linearGradient>
+    <linearGradient id="slope" x1="0" y1=".1" x2=".8" y2="1">
+      <stop stop-color="#68F8CE"/><stop offset="1" stop-color="#0CB5B2"/>
+    </linearGradient>
+    <clipPath id="mask"><rect x="2" y="2" width="252" height="252" rx="57"/></clipPath>
+  </defs>
+  <g clip-path="url(#mask)">
+    <path fill="url(#mint)" d="M0 0H256V256H0Z"/>
+    <circle cx="103" cy="101" r="55" fill="url(#light)"/>
+    <path d="M-5 139C42 109 88 113 125 142S200 177 261 132V260H-5Z" fill="#0B5458"/>
+    <path d="M-4 184C37 165 73 176 101 174C138 172 149 140 173 121C200 99 223 97 261 109V260H-4Z" fill="url(#slope)"/>
+    <path d="M-10 202C35 181 69 192 102 190C145 187 163 151 182 136C205 118 226 115 264 126V260H-10Z" fill="#067976"/>
+    <path d="M-9 169C33 150 70 161 99 159C132 157 139 130 155 115" stroke="#F0FFF3" stroke-width="11" stroke-linecap="round" fill="none"/>
+    <g fill="#F0FFF3"><circle cx="174" cy="98" r="6"/><circle cx="193" cy="88" r="6"/><circle cx="216" cy="84" r="6"/></g>
+  </g>
+</svg>
