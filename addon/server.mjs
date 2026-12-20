@@ -3,12 +3,26 @@ import {hour} from './forecast.mjs';
 import {readFileSync} from 'node:fs';
 import {configure} from './configuration.mjs';
 
-// Supervisor restricts options to root. Drop privileges before parsing or networking.
-const rawOptions=readFileSync('/data/options.json','utf8');
-process.setgroups([]);
-process.setgid('node');
-process.setuid('node');
-const config=configure(JSON.parse(rawOptions));
+function timestamp(timeZone='UTC'){
+  return '['+new Date().toLocaleString('de-DE',{
+    timeZone,year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'shortOffset'
+  })+']';
+}
+
+let config;
+try{
+  // Supervisor restricts options to root. Drop privileges before parsing or networking.
+  const rawOptions=readFileSync('/data/options.json','utf8');
+  process.setgroups([]);
+  process.setgid('node');
+  process.setuid('node');
+  config=configure(JSON.parse(rawOptions));
+}catch(e){
+  // JSON parser errors can contain private excerpts from the options file.
+  console.error(timestamp(),'Start fehlgeschlagen:',e instanceof SyntaxError?'Ungültiges JSON in options.json':e.message);
+  process.exit(1);
+}
 const {weatherUrl,ids,statisticIds}=config;
 const token = process.env.SUPERVISOR_TOKEN;
 const headers = {Authorization:'Bearer '+token,'Content-Type':'application/json'};
@@ -69,10 +83,10 @@ async function run(){
     const event=await calculate(now).catch(()=>({now,error:'Interner Fehler bei der Prognoseberechnung.'}));
     await json(api+'events/tablet_pv_forecast',{method:'POST',headers,body:JSON.stringify(event)});
     const status=event.error || event.warning || 'OK';
-    if(previous!==status) console.log('Prognose:',status);
+    if(previous!==status) console.log(timestamp(config.timezone),'Prognose:',status);
     previous=status;
   }catch(e){
-    if(previous!==e.message) console.error('Veröffentlichung fehlgeschlagen:',e.message);
+    if(previous!==e.message) console.error(timestamp(config.timezone),'Veröffentlichung fehlgeschlagen:',e.message);
     previous=e.message;
   }
   setTimeout(run,60000);

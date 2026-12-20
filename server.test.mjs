@@ -11,7 +11,7 @@ import * as health from './addon/health.mjs';
 test('Weather and recorder outages are reported and retried. Healthy data clears the fault.', async()=>{
   const src=readFileSync(new URL('./addon/server.mjs',import.meta.url),'utf8')
     .replace(/^import .*$/gm,'').replace(/run\(\);\s*$/,'');
-  const events=[];
+  const events=[],logs=[];
   let weatherOK=false, recorderOK=false, liveOK=false;
   const now=Date.now(), start=now-3600000;
   const get=async(url,options)=>{
@@ -34,6 +34,7 @@ test('Weather and recorder outages are reported and retried. Healthy data clears
     setuid:user=>startup.push(['uid',user])
   };
   const run=runInNewContext(src+'\njson=get; statistics=readStats; run;',{
+    console:{log:(...args)=>logs.push(args),error:(...args)=>logs.push(args)},
     ...model,...health,configure,readFileSync:path=>{
       startup.push(['read',path]);
       return JSON.stringify(options);
@@ -49,4 +50,17 @@ test('Weather and recorder outages are reported and retried. Healthy data clears
   liveOK=true;await run();
   assert.equal(events.at(-1).warning,'');
   assert.equal(events.at(-1).soc,20);
+  assert.equal(logs.at(-1)[2],'OK');
+  for(const [stamp] of logs) assert.match(stamp,/^\[\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}:\d{2} GMT.*\]$/);
+});
+
+test('Startup errors include a UTC timestamp and exit with failure',()=>{
+  const src=readFileSync(new URL('./addon/server.mjs',import.meta.url),'utf8').replace(/^import .*$/gm,'');
+  let line;
+  assert.throws(()=>runInNewContext(src,{
+    readFileSync:()=>{throw Error('EACCES');},
+    console:{error:(...args)=>line=args.join(' ')},
+    process:{exit:code=>{throw Error('exit '+code);}}
+  }),/exit 1/);
+  assert.match(line,/^\[.* GMT(?:\+0)?\] Start fehlgeschlagen: EACCES$/);
 });
