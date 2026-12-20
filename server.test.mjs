@@ -12,11 +12,14 @@ test('Weather and recorder outages are reported and retried. Healthy data clears
   const src=readFileSync(new URL('./addon/server.mjs',import.meta.url),'utf8')
     .replace(/^import .*$/gm,'').replace(/run\(\);\s*$/,'');
   const events=[],logs=[];
-  let weatherOK=false, recorderOK=false, liveOK=false;
+  let siteOK=false, weatherOK=false, recorderOK=false, liveOK=false;
   const now=Date.now(), start=now-3600000;
-  const get=async(url,options)=>{
-    if(url.endsWith('tablet_pv_forecast')) events.push(JSON.parse(options.body));
-    else if(url===config.weatherUrl){
+  const get=async(url,request)=>{
+    if(url.endsWith('tablet_pv_forecast')) events.push(JSON.parse(request.body));
+    else if(url==='http://supervisor/core/api/config'){
+      if(!siteOK) throw Error('timeout');
+      return {time_zone:options.timezone};
+    }else if(url===config.weatherUrl){
       if(!weatherOK) throw Error('timeout');
       return {daily:{time:[start/1000,(start+86400000)/1000],sunset:[(now-1000)/1000]},hourly:{time:[],temperature_2m:[],global_tilted_irradiance:[]}};
     }else if(!liveOK) throw Error('offline');
@@ -37,11 +40,13 @@ test('Weather and recorder outages are reported and retried. Healthy data clears
     console:{log:(...args)=>logs.push(args),error:(...args)=>logs.push(args)},
     ...model,...health,configure,readFileSync:path=>{
       startup.push(['read',path]);
-      return JSON.stringify(options);
+      return JSON.stringify({...options,timezone:undefined});
     },process,get,readStats,setTimeout:()=>{}
   });
   assert.deepEqual(startup,[['read','/data/options.json'],['groups'],['gid','node'],['uid','node']]);
   await run();
+  assert.match(events.at(-1).error,/Standortdaten/);
+  siteOK=true;await run();
   assert.equal(events.at(-1).error,health.weatherError);
   weatherOK=true;await run();
   assert.equal(events.at(-1).error,health.historyError);

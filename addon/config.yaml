@@ -1,6 +1,6 @@
 name: Solar Outlook
 slug: pv_prognose
-version: "1.2.2"
+version: "1.3.0"
 description: Forecast solar production, household demand, and battery charge by sunset.
 url: https://github.com/Barcley1990/solar-outlook
 arch: [aarch64, amd64]
@@ -8,32 +8,27 @@ startup: application
 boot: auto
 homeassistant_api: true
 init: false
-options:
-  history_days: 28
-  live_minutes: 30
-  system_loss: 14
-  charge_efficiency: 95
-  discharge_efficiency: 95
+options: {}
 schema:
-  latitude: "float(-90,90)"
-  longitude: "float(-180,180)"
-  elevation: "int(-500,9000)"
-  timezone: str
   peak_kwp: "float(0.001,100000)"
   azimuth: "float(0,360)"
   tilt: "float(0,90)"
-  house_energy: str
-  house_power: str
-  pv_energy: str
-  pv_power: str
-  battery_soc: str
-  battery_capacity: str
+  house_energy: "str"
+  battery_soc: "str"
+  battery_capacity: "str"
+  house_power: "str?"
+  pv_power: "str?"
+  pv_energy: "str?"
   wall_energy: "str?"
   wall_power: "str?"
   reserve_enabled: "str?"
   reserve_soc: "str?"
-  history_days: "int(1,365)"
-  live_minutes: "int(0,180)"
-  system_loss: "float(0,99)"
-  charge_efficiency: "float(1,100)"
-  discharge_efficiency: "float(1,100)"
+  latitude: "float(-90,90)?"
+  longitude: "float(-180,180)?"
+  elevation: "int(-500,9000)?"
+  timezone: "str?"
+  history_days: "int(1,365)?"
+  live_minutes: "int(0,180)?"
+  system_loss: "float(0,99)?"
+  charge_efficiency: "float(1,100)?"
+  discharge_efficiency: "float(1,100)?"

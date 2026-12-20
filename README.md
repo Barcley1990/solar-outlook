@@ -30,21 +30,30 @@ type: custom:tablet-pv-forecast
 
 ## Configuration
 
-Use [options.example.json](options.example.json) as a guide. Its values are synthetic. Replace the example entity IDs with those from your installation. Supervisor writes the settings to `/data/options.json`. Restart the app after changing them.
+Enter six required settings. Use entity IDs for the three meters. For a fixed battery capacity, create a number helper with a unit of Wh or kWh.
 
-| Options | Values |
+| Required setting | Value |
 | --- | --- |
-| `latitude`, `longitude`, `elevation`, `timezone` | Decimal degrees, elevation in meters, and an IANA time zone |
-| `peak_kwp`, `azimuth`, `tilt` | Rated PV output in kWp, bearing clockwise from north, and roof slope from horizontal in degrees |
-| `house_energy`, `house_power` | Household energy meter with hourly statistics and live household power |
-| `pv_energy`, `pv_power` | Cumulative PV production meter with hourly statistics and live PV output |
-| `battery_soc`, `battery_capacity` | Battery state of charge in percent and energy capacity |
-| `wall_energy`, `wall_power` | Set both only if your household meter includes EV charging. Otherwise omit both. |
-| `reserve_enabled`, `reserve_soc` | Optional backup reserve switch and reserve percentage. Omit both to assume a 0% reserve. |
-| `history_days`, `live_minutes` | Consumption history in days and duration of the live adjustment in minutes. Set the latter to 0 to use the model immediately. |
-| `system_loss`, `charge_efficiency`, `discharge_efficiency` | PV system losses and battery charging and discharging efficiencies, all in percent |
+| `peak_kwp` | Total rated panel power in kWp |
+| `azimuth` | Panel direction clockwise from north in degrees |
+| `tilt` | Panel angle above horizontal in degrees |
+| `house_energy` | Total household consumption in Wh or kWh with hourly Recorder statistics |
+| `battery_soc` | Current battery charge in percent |
+| `battery_capacity` | Usable battery capacity in Wh or kWh |
 
-Use Wh or kWh for energy and capacity and W or kW for power.
+### Optional settings
+
+| Settings | Behavior when omitted |
+| --- | --- |
+| `latitude`, `longitude`, `elevation`, `timezone` | Each missing value comes from Home Assistant at startup. The app sends the resulting location and time zone to Open-Meteo. |
+| `house_power`, `pv_power` | Historical consumption and weather data provide independent estimates. Add either live sensor in W or kW to improve the near-term forecast. |
+| `pv_energy` | The card shows remaining solar production only. Add a cumulative meter in Wh or kWh with hourly statistics to see production so far and the daily total. |
+| `wall_energy`, `wall_power` | Consumption includes EV charging if the household meter includes it. Set the EV energy meter to subtract charging from history. To adjust live demand, also set both power sensors for the house and charger. |
+| `reserve_enabled`, `reserve_soc` | The model assumes no reserve. Set both the reserve switch and percentage entity to model a backup reserve. |
+| `history_days`, `live_minutes` | The model uses up to 28 days of history and fades out live readings over 30 minutes. Set `live_minutes` to 0 to disable the adjustment. |
+| `system_loss`, `charge_efficiency`, `discharge_efficiency` | PV losses default to 14%. Charge and discharge efficiencies each default to 95%. |
+
+[The full example](options.example.json) uses synthetic values. Replace the example entity IDs with your own. Restart the app after changing settings.
 
 ## How the forecast works
 

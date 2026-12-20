@@ -121,8 +121,41 @@ test('Weather request includes only site and forecast parameters',()=>{
   assert.equal(report(...args.slice(0,5),c).pv,report(...args).pv/2);
 });
 test('Invalid and incomplete settings fail before any requests',()=>{
-  for(const settings of [{latitude:91},{timezone:'Invalid/Zone'},{peak_kwp:0},{wall_power:''},
+  for(const settings of [{latitude:91},{timezone:'Invalid/Zone'},{peak_kwp:0},{wall_energy:''},
     {house_energy:'../../invalid'},{reserve_enabled:''},{history_days:0},{charge_efficiency:120}]){
     assert.throws(()=>configure({...options,...settings}));
   }
+});
+
+test('Six required options suffice without live meters or PV history',()=>{
+  const keys=['peak_kwp','azimuth','tilt','house_energy','battery_soc','battery_capacity'];
+  const minimal=Object.fromEntries(keys.map(k=>[k,options[k]]));
+  const site={latitude:1,longitude:2,elevation:3,time_zone:'UTC'};
+  const c=configure(minimal,site);
+  assert.deepEqual(c.statisticIds,[usageId]);
+  assert.deepEqual(c.ids,[options.battery_capacity,battery]);
+  assert.equal(c.timezone,'UTC');
+  assert.equal(configure({...minimal,latitude:0},site).latitude,0);
+  assert.throws(()=>configure(minimal));
+  for(const key of keys) assert.throws(()=>configure({...minimal,[key]:undefined},site));
+  const args=example();
+  const states=Object.fromEntries(c.ids.map(id=>[id,args[4][id]]));
+  const r=report(now,args[1],now,{[usageId]:args[3][usageId]},states,c);
+  assert.equal(r.warning,'');
+  assert.equal(r.load,2);
+  assert.equal(r.model.live_minutes,0);
+  assert(Number.isNaN(r.actual));
+  assert(Number.isFinite(r.endSoc));
+  const withPV=configure({...minimal,pv_power:solar},site);
+  assert.match(report(now,args[1],now,args[3],states,withPV).warning,/PV-Leistung/);
+});
+
+test('EV energy alone excludes charging and ignores unadjusted live load',()=>{
+  const args=example();
+  args[5]=configure({...options,wall_power:''});
+  args[4][house].state='9000';
+  const r=report(...args);
+  assert.equal(r.warning,'');
+  assert.equal(r.model.wall,true);
+  assert.equal(r.load,1);
 });

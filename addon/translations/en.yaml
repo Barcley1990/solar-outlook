@@ -1,0 +1,67 @@
+configuration:
+  peak_kwp:
+    name: "Rated PV power (kWp)"
+    description: "Enter the total peak power of all panels in kilowatts, not the inverter limit."
+  azimuth:
+    name: "Panel direction (°)"
+    description: "Measure clockwise from north. East is 90°, south is 180° and west is 270°."
+  tilt:
+    name: "Panel tilt (°)"
+    description: "Enter the angle from horizontal. Flat panels are 0° and vertical panels are 90°."
+  house_energy:
+    name: "Household energy meter"
+    description: "Enter the entity ID for total household consumption in Wh or kWh with hourly statistics. Grid imports alone exclude self-consumed solar energy."
+  battery_soc:
+    name: "Battery charge (%)"
+    description: "Enter the entity ID for the current battery charge from 0 to 100%."
+  battery_capacity:
+    name: "Battery capacity"
+    description: "Enter the entity ID for usable capacity in Wh or kWh. For a fixed value, use a number helper with a unit."
+  house_power:
+    name: "Live household power"
+    description: "Enter the entity ID for current household demand in W or kW. Leave blank to use historical demand."
+  pv_power:
+    name: "Live solar power"
+    description: "Enter the entity ID for current PV output in W or kW. Leave blank to use the weather forecast alone."
+  pv_energy:
+    name: "Solar energy meter"
+    description: "Enter a cumulative PV meter entity ID in Wh or kWh with hourly statistics. Without it, only remaining generation is shown."
+  wall_energy:
+    name: "EV charging energy"
+    description: "Enter the charging meter entity ID in Wh or kWh with hourly statistics if household consumption includes charging."
+  wall_power:
+    name: "Live EV charging power"
+    description: "Enter the charger power entity ID in W or kW with both household power and EV energy. Without it, EV exclusion uses historical demand only."
+  reserve_enabled:
+    name: "Backup reserve switch"
+    description: "Enter the on/off entity ID that enables the reserve. Also set the reserve level. Leave both blank for no reserve."
+  reserve_soc:
+    name: "Backup reserve level (%)"
+    description: "Enter the entity ID for the minimum charge to keep when the backup reserve switch is on. Set both fields together."
+  latitude:
+    name: "Site latitude (°)"
+    description: "Defaults to Home Assistant. Use negative values south of the equator. The app sends this coordinate to Open-Meteo."
+  longitude:
+    name: "Site longitude (°)"
+    description: "Defaults to Home Assistant. Use negative values west of Greenwich. The app sends this coordinate to Open-Meteo."
+  elevation:
+    name: "Site elevation (m)"
+    description: "Enter meters above sea level. Defaults to the Home Assistant elevation."
+  timezone:
+    name: "Time zone"
+    description: "Use an IANA name such as Europe/London for forecasts and logs. Defaults to the Home Assistant time zone."
+  history_days:
+    name: "Consumption history (days)"
+    description: "Use up to this many days of hourly readings to estimate demand. Default is 28 days."
+  live_minutes:
+    name: "Live adjustment (minutes)"
+    description: "Live power readings gradually lose influence over this period. Default is 30 minutes. Use 0 to disable the adjustment."
+  system_loss:
+    name: "PV system losses (%)"
+    description: "Estimate losses from wiring, conversion and other system effects. Default is 14%."
+  charge_efficiency:
+    name: "Charging efficiency (%)"
+    description: "Set the percentage of surplus energy stored in the battery. Default is 95%."
+  discharge_efficiency:
+    name: "Discharging efficiency (%)"
+    description: "Set the percentage of discharged energy available to the household. Default is 95%."

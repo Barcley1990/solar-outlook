@@ -10,20 +10,20 @@ function timestamp(timeZone='UTC'){
   })+']';
 }
 
-let config;
+let options, config;
 try{
   // Supervisor restricts options to root. Drop privileges before parsing or networking.
   const rawOptions=readFileSync('/data/options.json','utf8');
   process.setgroups([]);
   process.setgid('node');
   process.setuid('node');
-  config=configure(JSON.parse(rawOptions));
+  options=JSON.parse(rawOptions);
 }catch(e){
   // JSON parser errors can contain private excerpts from the options file.
   console.error(timestamp(),'Start fehlgeschlagen:',e instanceof SyntaxError?'Ungültiges JSON in options.json':e.message);
   process.exit(1);
 }
-const {weatherUrl,ids,statisticIds}=config;
+
 const token = process.env.SUPERVISOR_TOKEN;
 const headers = {Authorization:'Bearer '+token,'Content-Type':'application/json'};
 const api = 'http://supervisor/core/api/';
@@ -42,7 +42,7 @@ function statistics(midnight) {
       const msg=JSON.parse(data);
       if(msg.type==='auth_required') ws.send(JSON.stringify({type:'auth',access_token:token}));
       if(msg.type==='auth_ok') ws.send(JSON.stringify({id:1,type:'recorder/statistics_during_period',
-        statistic_ids:statisticIds,period:'hour',units:{energy:'kWh'},types:['state','change'],
+        statistic_ids:config.statisticIds,period:'hour',units:{energy:'kWh'},types:['state','change'],
         start_time:new Date(midnight-config.history_days*24*hour).toISOString(),end_time:new Date(midnight).toISOString()}));
       if(msg.type==='result'){
         if(msg.success) resolve(msg.result);
@@ -54,6 +54,16 @@ function statistics(midnight) {
 }
 let weather, updated=0, stats, statsAt=0, midnight=0, previous='';
 async function calculate(now){
+  if(!config){
+    let site;
+    if(options.latitude==null || options.longitude==null || options.elevation==null || !options.timezone){
+      site=await json(api+'config',{headers}).catch(()=>null);
+      if(!site) return {now,error:'Standortdaten von Home Assistant fehlen.'};
+    }
+    try{config=configure(options,site);}
+    catch(e){return {now,error:e.message};}
+  }
+  const {weatherUrl,ids}=config;
   if(!weather || now-updated>=hour/2 || now>=(weather.daily?.time?.[1]??0)*1000){
     const fresh=await json(weatherUrl).catch(()=>null);
     if(!(fresh?.daily?.time?.[0]*1000<=now && now<fresh.daily.time[1]*1000)) return {now,error:weatherError};
@@ -83,10 +93,10 @@ async function run(){
     const event=await calculate(now).catch(()=>({now,error:'Interner Fehler bei der Prognoseberechnung.'}));
     await json(api+'events/tablet_pv_forecast',{method:'POST',headers,body:JSON.stringify(event)});
     const status=event.error || event.warning || 'OK';
-    if(previous!==status) console.log(timestamp(config.timezone),'Prognose:',status);
+    if(previous!==status) console.log(timestamp(config?.timezone),'Prognose:',status);
     previous=status;
   }catch(e){
-    if(previous!==e.message) console.error(timestamp(config.timezone),'Veröffentlichung fehlgeschlagen:',e.message);
+    if(previous!==e.message) console.error(timestamp(config?.timezone),'Veröffentlichung fehlgeschlagen:',e.message);
     previous=e.message;
   }
   setTimeout(run,60000);

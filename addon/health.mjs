@@ -21,7 +21,7 @@ export function report(now,weather,updated,stats,states,config){
     return failed('Die Notstromreserve ist unbekannt.');
   // Devices may only report changes. A full battery or idle wallbox can stay constant for hours.
   const stale=id=>!(Date.parse(states[id]?.last_reported || states[id]?.last_updated)>=now-5*60000);
-  if(stale(load) && stale(solar)) return failed('Seit über fünf Minuten fehlen aktuelle Haus-Leistungswerte.');
+  if(load && solar && stale(load) && stale(solar)) return failed('Seit über fünf Minuten fehlen aktuelle Haus-Leistungswerte.');
   if(![usageId,wallId].filter(Boolean).every(id=>stats?.[id]?.some(s=>s.end<=start && s.end>start-24*hour && Number.isFinite(s.change))))
     return failed(historyError);
   const warnings=[];
@@ -36,9 +36,9 @@ export function report(now,weather,updated,stats,states,config){
   if(!Number.isFinite(number(pvId))) delete inputs[pvId];
   try{
     const p=predict(now,weather,stats,inputs,config);
-    if(!Number.isFinite(p.actual)) warnings.push('PV-Zählerstand fehlt. Der Tagesertrag ist unbekannt.');
+    if(pvId && !Number.isFinite(p.actual)) warnings.push('PV-Zählerstand fehlt. Der Tagesertrag ist unbekannt.');
     const {timezone,peak_kwp,azimuth,tilt,history_days,live_minutes,system_loss,charge_efficiency,discharge_efficiency}=config;
-    const model={timezone,peak_kwp,azimuth,tilt,history_days,live_minutes,system_loss,charge_efficiency,discharge_efficiency,wall:!!ev,reserve:!!reserve};
+    const model={timezone,peak_kwp,azimuth,tilt,history_days,live_minutes:load||solar?live_minutes:0,system_loss,charge_efficiency,discharge_efficiency,wall:!!wallId,reserve:!!reserve};
     return {...p,now,updated,model,warning:warnings.join(' ')};
   }catch(e){
     return failed(e.message==='history'?historyError:e.message==='weather'?weatherError:'Die Speicherprognose ist fehlgeschlagen.');
