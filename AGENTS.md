@@ -1,7 +1,7 @@
-# PV-Prognose
+# Solar Outlook
 
-Dieses Repository ist die verbindliche Arbeitskopie für die Supervisor-App, die Home-Assistant-Sensoren und die Prognosekarte. Nimm Änderungen hier vor und führe Tests und Git-Befehle im Repository aus.
+Use this repository for the Supervisor app, Home Assistant template sensors, and dashboard card. Make changes here and run Git commands and tests from the repository root.
 
-Prüfe Codeänderungen mit `node --test *.test.mjs`. Für die Installation auf dem Raspberry Pi verwende die Dateien aus diesem Repository und die Zielpfade im Abschnitt „Betrieb“ der `README.md`.
+Run `node --test *.test.mjs` after code changes. For deployment, use the files in this repository and the target paths in [Installation](README.md#installation).
 
-Verwende für Tests und Beispiele ausschließlich synthetische Daten. Halte reale Standortdaten, Gerätekennungen, Messwerte und Zugangsdaten außerhalb des Repositorys. Die App liest die private Konfiguration aus den Supervisor-Optionen.
+Use synthetic data in tests and examples. Keep real coordinates, device identifiers, meter readings, and credentials outside the repository. The app reads private settings from Supervisor options.

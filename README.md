@@ -1,45 +1,83 @@
-# PV-Prognose für das Wandtablet
+# Solar Outlook
 
-Die lokale Supervisor-App berechnet jede Minute die PV-Restproduktion, den Hausbedarf und den Speicherverlauf bis Sonnenuntergang. Sie fragt Open-Meteo alle 30 Minuten ab und liest die Stundenstatistik aus Home Assistant stündlich neu ein. Das Tablet zeigt die Ergebnisse an. Ein Neustart von Home Assistant erfordert keine Anmeldung am Tablet.
+**Will my home battery reach 100% before sunset?** Solar Outlook estimates when it will finish charging, how much solar energy remains today, and how much electricity the house will use by sunset.
 
-## Konfiguration ab Version 1.2
+The app runs on Home Assistant Supervisor, even when the dashboard is closed. It publishes a forecast every minute. The optional dashboard card shows the expected battery level at the end of each hour. The card and notifications currently use German. Existing entity IDs and the app slug stay compatible with earlier installations.
 
-Öffne in Home Assistant die App **PV-Prognose → Konfiguration**. Trage die Werte in den Supervisor-Optionen ein, speichere sie und starte die App neu. Beim Wechsel von 1.1 müssen die bisher fest eingebauten Angaben vor dem ersten Start der neuen Version eingetragen werden. Die App liest `/data/options.json` beim Start. [options.example.json](options.example.json) enthält ausschließlich erfundene Beispiele.
+## Installation
 
-| Optionen | Bedeutung |
+You need Home Assistant with Supervisor on an `aarch64` or `amd64` system, access to the Home Assistant configuration directory, and hourly Recorder statistics for the energy meters. The app also needs internet access to [Open-Meteo](https://open-meteo.com/en/docs).
+
+1. Open the Home Assistant app store, open **Repositories** from the menu, and add `https://github.com/Barcley1990/solar-outlook`. Install **Solar Outlook**.
+2. Open **Configuration**, enter your [settings](#configuration), and save them. If you are upgrading from version 1.1, enter the site and entity settings before starting the new version.
+3. Copy [pv-prognose.yaml](pv-prognose.yaml) to `/config/templates/05-pv-prognose.yaml`. The file contains a list of template definitions. If you already use `template: !include_dir_merge_list templates`, the file is picked up automatically. Otherwise, merge the definitions into your existing `template` list or add the include if you have no template section.
+4. Check the Home Assistant configuration and reload the template entities. Start Solar Outlook and enable **Start on boot**.
+5. Check `sensor.pv_prognose_status` in **Developer tools → States** after the first update. A healthy forecast reports `OK`.
+
+For local development, copy the contents of [addon/](addon/) to `/addons/pv_prognose/` and reload the app store. The local app ID is `local_pv_prognose`. Run only one instance per Home Assistant installation, as both installation methods publish the same event.
+
+### Dashboard card
+
+1. Copy [pv-prognose.js](pv-prognose.js) to `/config/www/wall-tablet/pv-prognose.js`.
+2. Register `/local/wall-tablet/pv-prognose.js?v=4` as a JavaScript module under dashboard resources. Update the existing resource if you have an earlier version.
+3. Reload the dashboard and add a manual card with this configuration.
+
+```yaml
+type: custom:tablet-pv-forecast
+```
+
+## Configuration
+
+Use [options.example.json](options.example.json) as a guide. Its values are synthetic. Replace the example entity IDs with those from your installation. Supervisor writes the settings to `/data/options.json`. Restart the app after changing them.
+
+| Options | Values |
 | --- | --- |
-| `latitude`, `longitude`, `elevation`, `timezone` | Breite und Länge in Dezimalgrad, Höhe in Metern, IANA-Zeitzone |
-| `peak_kwp`, `azimuth`, `tilt` | Spitzenleistung in kWp, Ausrichtung im Uhrzeigersinn ab Norden und Dachneigung ab der Horizontalen in Grad |
-| `house_energy`, `house_power` | Hauszähler mit Stundenstatistik und aktueller Leistung |
-| `pv_energy`, `pv_power` | Fortlaufender PV-Ertragszähler mit Stundenstatistik und aktuelle Erzeugungsleistung |
-| `battery_soc`, `battery_capacity` | Ladezustand in Prozent und Speicherkapazität |
-| `wall_energy`, `wall_power` | Beide nur angeben, wenn der Hauszähler die Wallbox enthält. Andernfalls beide weglassen. |
-| `reserve_enabled`, `reserve_soc` | Optionaler Schalter für die Notstromreserve und Reservewert in Prozent. Ohne beide Optionen rechnet die App mit 0 % Reserve. |
-| `history_days`, `live_minutes` | Länge des Verbrauchsprofils und Dauer der Live-Gewichtung. Bei 0 Minuten gilt sofort das historische Profil. |
-| `system_loss`, `charge_efficiency`, `discharge_efficiency` | PV-Systemverluste und Wirkungsgrade für Laden und Entladen in Prozent |
+| `latitude`, `longitude`, `elevation`, `timezone` | Decimal degrees, elevation in meters, and an IANA time zone |
+| `peak_kwp`, `azimuth`, `tilt` | Rated PV output in kWp, bearing clockwise from north, and roof slope from horizontal in degrees |
+| `house_energy`, `house_power` | Household energy meter with hourly statistics and live household power |
+| `pv_energy`, `pv_power` | Cumulative PV production meter with hourly statistics and live PV output |
+| `battery_soc`, `battery_capacity` | Battery state of charge in percent and energy capacity |
+| `wall_energy`, `wall_power` | Set both only if your household meter includes EV charging. Otherwise omit both. |
+| `reserve_enabled`, `reserve_soc` | Optional backup reserve switch and reserve percentage. Omit both to assume a 0% reserve. |
+| `history_days`, `live_minutes` | Consumption history in days and duration of the live adjustment in minutes. Set the latter to 0 to use the model immediately. |
+| `system_loss`, `charge_efficiency`, `discharge_efficiency` | PV system losses and battery charging and discharging efficiencies, all in percent |
 
-Wähle die Entitäts-IDs aus Home Assistant. Für Energie und Kapazität gelten Wh oder kWh, für Leistung W oder kW. Den Hausverbrauch liest die App zur Laufzeit. Open-Meteo erhält Standort, Höhe, Dachwinkel und Zeitzone. Verbrauchsdaten und Gerätekennungen verbleiben in Home Assistant. Halte reale Konfigurationsdateien außerhalb des Repositorys.
+Use Wh or kWh for energy and capacity and W or kW for power.
 
-## Messwerte
+## How the forecast works
 
-Bei konfigurierter Wallbox zieht die App die Ladeenergie vom Hausverbrauch der jeweiligen Stunde ab. Stunden ohne passende Messwerte oder mit negativer Differenz entfallen. Sie bildet pro Stunde den Median für Montag bis Freitag oder für Samstag und Sonntag. Bei weniger als drei Vergleichswerten verwendet sie alle passenden Tage. Für die eingestellte Dauer wird der aktuelle Verbrauch abzüglich Wallbox-Leistung mit abnehmender Gewichtung einbezogen. Fehlt die aktuelle Wallbox-Leistung, gilt das historische Profil.
+Solar Outlook refreshes the irradiance and temperature forecast every 30 minutes and reads hourly energy statistics every hour. It estimates PV output from irradiance on the tilted roof, module temperature, rated output, and system losses.
 
-Die Simulation beginnt beim gemessenen Ladezustand. Sie nimmt ab jetzt keine weitere Fahrzeugladung an. Die Anlage, die Wallbox und die übrigen Verbrauchsanzeigen bleiben unverändert.
+When an EV charger is configured, the app subtracts its energy use from each matching hour. It skips hours with missing readings or a negative difference. For each hour, it takes the median for weekdays or weekends. With fewer than three matching samples, it uses all available days for that hour.
 
-## Betrieb
+Live readings initially carry the most weight. Their influence decreases linearly over the configured interval. If live charger power is missing, the model uses the historical household profile.
 
-- Den Inhalt von `addon/` enthält auf dem Pi der Ordner `/addons/pv_prognose/`. Der Supervisor startet die App `local_pv_prognose` automatisch. Die App verwendet die Home-Assistant-API des Supervisors und öffnet keinen Netzwerkport.
-- `pv-prognose.yaml` liegt unter `/config/templates/05-pv-prognose.yaml`. Die Vorlagensensoren reagieren auf das Ereignis `tablet_pv_forecast`.
-- `pv-prognose.js` liegt unter `/config/www/wall-tablet/`. Die Modulressource `/local/wall-tablet/pv-prognose.js?v=4` registriert die Karte `custom:tablet-pv-forecast`.
-- `sensor.pv_prognose_restproduktion` enthält die verbleibenden kWh und das Attribut `forecast`. Dessen Feld `now` ist der Berechnungszeitpunkt in Millisekunden seit 1970. Die Karte blendet Daten nach drei Minuten aus. Für Automatisierungen ebenfalls das Alter prüfen.
-- `sensor.pv_prognose_speicher_sonnenuntergang` zeigt den erwarteten Ladestand in Prozent bis Sonnenuntergang. `sensor.pv_prognose_vollzeitpunkt` bleibt unbekannt, wenn heute kein weiterer vollständiger Ladevorgang erwartet wird.
-- Tests im Projektordner mit `node --test *.test.mjs` ausführen.
+The simulation starts at the measured state of charge and advances in five-minute steps until sunset. It assumes no further EV charging and accounts for the configured reserve and battery efficiencies. Shading, unexpected loads, and inverter limits can affect the result. The app does not control the battery or charger.
 
-## Ausfälle
+## Sensors and alerts
 
-Die App meldet jede Minute ein Ergebnis oder einen Fehler. Home Assistant aktualisiert `sensor.pv_prognose_status` und zeigt bei einer Störung eine dauerhafte Meldung an. Eine neue Ursache ersetzt die vorherige Meldung. Bei Status `OK` wird sie geschlossen. Der Reiter Prognose zeigt den Grund ebenfalls an.
+The template sensors listen for `tablet_pv_forecast` events.
 
-- Fehlen einzelne Live-Leistungen, wird die Schätzung mit dem Verbrauchsprofil oder der Einstrahlungsprognose fortgesetzt. Fehlt der PV-Zähler, bleiben bisheriger und gesamter Tagesertrag leer.
-- Bei ungültigen Wetterdaten, fehlender Statistik, fehlenden Speicherwerten oder unbekannter Reserve sind die Prognosesensoren nicht verfügbar. Die App versucht es nach einer Minute erneut. Ein Ausfall von Open-Meteo wird beim nächsten der halbstündlichen Abrufe erkannt.
-- Haben Haus- und PV-Leistung seit über fünf Minuten keine Aktualisierung gemeldet, gelten die Messwerte als veraltet. Statische Werte wie Kapazität und eine inaktive Wallbox dürfen unverändert bleiben. Ein einzelner eingefrorener, aber plausibler Wert ist dadurch nicht immer erkennbar.
-- Home Assistant prüft jede Minute, ob der letzte Bericht länger als drei Minuten zurückliegt. Bei einem Ausfall von Home Assistant selbst kann dieser lokale Mechanismus keine Meldung zustellen.
+| Entity | Meaning |
+| --- | --- |
+| `sensor.pv_prognose_restproduktion` | Expected remaining PV generation in kWh. The `forecast` attribute contains the hourly projection. |
+| `sensor.pv_prognose_speicher_sonnenuntergang` | Expected battery percentage at sunset. Unavailable after sunset. |
+| `sensor.pv_prognose_vollzeitpunkt` | Estimated time of full charge. Unknown if the battery is already full or will not fill today. |
+| `sensor.pv_prognose_status` | Current status and the severity of any warning or error |
+
+Home Assistant displays a persistent notification for a warning or error and clears it when the status returns to `OK`. The card also shows the reason.
+
+- Missing live power readings cause the app to use historical demand or modeled PV output. If the PV counter is missing, the card omits production so far and the daily total.
+- Invalid weather, insufficient statistics, missing battery data, or an unknown configured reserve can prevent a forecast. The app retries after one minute. It detects a weather outage on the next scheduled fetch.
+- If neither household nor PV power has reported for five minutes, the app treats the readings as stale. A single frozen but plausible value can go undetected.
+- Home Assistant checks for missing reports every minute. The card hides data older than three minutes. Automations should check the status and the age of `forecast.now`, a Unix timestamp in milliseconds. If Home Assistant itself is offline, it cannot issue a local alert.
+
+## Privacy and development
+
+The app sends location, elevation, roof orientation, and time zone to Open-Meteo. Household readings and device IDs stay within Home Assistant. The app uses the Supervisor API token and opens no listening port. Keep real settings and exported data outside this repository.
+
+Run the test suite from the repository root with Node.js 24.
+
+```sh
+node --test *.test.mjs
+```
